@@ -307,8 +307,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func installStatusItem() {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    statusItem?.button?.image = NSImage(
-      systemSymbolName: "pencil.tip.crop.circle", accessibilityDescription: "Markup")
     let menu = NSMenu()
     for (title, selector) in [
       ("Capture Screenshot…", #selector(capture)),
@@ -327,8 +325,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let quit = menu.addItem(withTitle: "Quit Markup", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     quit.target = NSApp
     statusItem?.menu = menu
+    showUpdateReminder(version: nil)
     if let item = statusItem {
-      item.button?.toolTip = "Markup • Drop an image to edit"
       statusDrop = ImageDropTarget.install(on: item, drop: imageDrop)
     }
     screenshotDrop = ScreenshotDropMonitor(drop: imageDrop)
@@ -374,8 +372,22 @@ extension AppDelegate: SPUStandardUserDriverDelegate {
   private func showUpdateReminder(version: String?) {
     let title = version.map { "Update to Markup " + $0 + "…" }
     statusUpdateItem?.title = title ?? "Check for Updates…"
-    statusItem?.button?.image = NSImage(systemSymbolName: title == nil ? "pencil.tip.crop.circle" : "arrow.down.circle.fill",
-                                       accessibilityDescription: title ?? "Markup")
+    let symbol = title == nil ? "pencil.tip.crop.circle" : "arrow.down.circle.fill"
+    statusItem?.button?.image = Self.statusImage(symbol, description: title ?? "Markup")
     statusItem?.button?.toolTip = title ?? "Markup • Drop an image to edit"
+  }
+
+  private static func statusImage(_ name: String, description: String) -> NSImage? {
+    let configuration = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular, scale: .medium)
+    guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: description)?
+      .withSymbolConfiguration(configuration) else { return nil }
+    // Center the circle by its image bounds instead of the symbol's text baseline.
+    let image = NSImage(size: symbol.size, flipped: false) { bounds in
+      symbol.draw(in: bounds)
+      return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = description
+    return image
   }
 }
